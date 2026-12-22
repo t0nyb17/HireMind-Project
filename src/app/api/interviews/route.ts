@@ -5,6 +5,9 @@ import Job from '@/models/Job';
 import InterviewReport, { IInterviewReport } from '@/models/InterviewReport';
 import { Job as IJob } from '@/components/jobs/types';
 import { Document } from 'mongoose';
+import { dbUnavailableResponse } from '@/lib/api-response';
+
+export const dynamic = 'force-dynamic';
 
 interface IApplication {
     _id: string;
@@ -18,11 +21,19 @@ interface IApplication {
 }
 
 export async function GET(request: NextRequest) {
-    await dbConnect();
+    try {
+        await dbConnect();
+    } catch (error) {
+        console.error('Error connecting to database:', error);
+        return dbUnavailableResponse();
+    }
+
     try {
         const { searchParams } = new URL(request.url);
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '20');
+        const parsedPage = Number.parseInt(searchParams.get('page') || '1', 10);
+        const parsedLimit = Number.parseInt(searchParams.get('limit') || '20', 10);
+        const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 100) : 20;
         const role = searchParams.get('role'); // 'candidate' or 'recruiter'
         const email = searchParams.get('email');
 
@@ -89,7 +100,10 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({ success: true, data: Object.values(jobsWithInterviewCandidates) });
     } catch (error) {
-        const err = error as Error;
-        return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+        console.error('Error fetching interviews:', error);
+        return NextResponse.json(
+            { success: false, error: 'Failed to fetch interviews' },
+            { status: 500 },
+        );
     }
 }
