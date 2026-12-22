@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import InterviewReport from '@/models/InterviewReport';
+import { dbUnavailableResponse } from '@/lib/api-response';
 
 type Params = {
   params: {
@@ -10,7 +11,13 @@ type Params = {
 
 // GET function (already exists)
 export async function GET(request: NextRequest, { params }: Params) {
-  await dbConnect();
+  try {
+    await dbConnect();
+  } catch (error) {
+    console.error('Error connecting to database:', error);
+    return dbUnavailableResponse();
+  }
+
   try {
     const report = await InterviewReport.findById(params.id);
     if (!report) {
@@ -25,7 +32,13 @@ export async function GET(request: NextRequest, { params }: Params) {
 
 // NEW: DELETE function 
 export async function DELETE(request: NextRequest, { params }: Params) {
-  await dbConnect();
+  try {
+    await dbConnect();
+  } catch (error) {
+    console.error('Error connecting to database:', error);
+    return dbUnavailableResponse();
+  }
+
   try {
     const deletedReport = await InterviewReport.deleteOne({ _id: params.id });
     if (deletedReport.deletedCount === 0) {

@@ -2,9 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Application from '@/models/Application';
 import Job from '@/models/Job';
+import { dbUnavailableResponse } from '@/lib/api-response';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  await dbConnect();
+  try {
+    await dbConnect();
+  } catch (error) {
+    console.error('Error connecting to database:', error);
+    return dbUnavailableResponse();
+  }
 
   try {
     const formData = await request.formData();
@@ -73,10 +81,18 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  await dbConnect();
+  try {
+    await dbConnect();
+  } catch (error) {
+    console.error('Error connecting to database:', error);
+    return dbUnavailableResponse();
+  }
+
   const { searchParams } = new URL(request.url);
-  const page = parseInt(searchParams.get('page') || '1');
-  const limit = parseInt(searchParams.get('limit') || '10');
+  const parsedPage = Number.parseInt(searchParams.get('page') || '1', 10);
+  const parsedLimit = Number.parseInt(searchParams.get('limit') || '10', 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 100) : 10;
   const statusFilter = searchParams.get('status');
 
   try {
@@ -114,8 +130,10 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    const err = error as Error;
-    console.error('Error fetching applications:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    console.error('Error fetching applications:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to fetch applications' },
+      { status: 500 },
+    );
   }
 }
